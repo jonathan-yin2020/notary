@@ -1,0 +1,39 @@
+version: "3.8"
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: notary
+      POSTGRES_PASSWORD: notary_dev
+      POSTGRES_DB: notary_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql
+      - ./db/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U notary -d notary_db"]
+      interval: 2s
+      timeout: 5s
+      retries: 10
+
+  server:
+    build: ./server
+    ports:
+      - "3001:3000"
+    environment:
+      DATABASE_URL: postgres://notary:notary_dev@db:5432/notary_db
+      SESSION_SECRET: dev-secret-change-in-prod
+      ADMIN_EMAIL: admin@notary.local
+      ADMIN_PASSWORD: password
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./server:/app
+      - /app/node_modules
+
+volumes:
+  pgdata:
